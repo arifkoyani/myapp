@@ -29,6 +29,8 @@ export default function PdfConverter() {
   const [format, setFormat] = useState<string>("png");
   const [pages, setPages] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [processStatus, setProcessStatus] = useState<string>("");
   
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -52,10 +54,6 @@ export default function PdfConverter() {
     },
     onSuccess: (data) => {
       setUploadedFileUrl(data.url);
-      toast({
-        title: "Upload successful!",
-        description: "Your PDF is ready for conversion",
-      });
     },
     onError: (error: Error) => {
       toast({
@@ -118,9 +116,28 @@ export default function PdfConverter() {
     }
     
     setSelectedFile(file);
-    // Reset states
     setUploadedFileUrl("");
     setConvertedFiles([]);
+  };
+
+  const startConversion = async () => {
+    if (!selectedFile) return;
+    
+    setIsProcessing(true);
+    
+    try {
+      setProcessStatus("Uploading PDF to cloud...");
+      const uploadResult = await uploadMutation.mutateAsync(selectedFile);
+      
+      setProcessStatus("Converting PDF to images...");
+      await convertMutation.mutateAsync();
+      
+      setIsProcessing(false);
+      setProcessStatus("");
+    } catch (error) {
+      setIsProcessing(false);
+      setProcessStatus("");
+    }
   };
 
   const handleDragOver = (e: React.DragEvent) => {
@@ -173,11 +190,33 @@ export default function PdfConverter() {
     }
   };
 
+  const handleDownloadAll = async () => {
+    try {
+      for (const file of convertedFiles) {
+        await handleDownload(file.url, file.name);
+        // Small delay between downloads to avoid overwhelming the browser
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      toast({
+        title: "All files downloaded!",
+        description: `Successfully downloaded ${convertedFiles.length} images`,
+      });
+    } catch (error) {
+      toast({
+        title: "Download failed",
+        description: "Unable to download all files",
+        variant: "destructive",
+      });
+    }
+  };
+
   const resetForm = () => {
     setSelectedFile(null);
     setUploadedFileUrl("");
     setConvertedFiles([]);
     setPages("");
+    setIsProcessing(false);
+    setProcessStatus("");
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -202,8 +241,26 @@ export default function PdfConverter() {
 
       <main className="max-w-4xl mx-auto px-6 py-8">
         <div className="space-y-8">
+          {/* Processing Loader */}
+          {isProcessing && (
+            <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center">
+              <Card className="w-96">
+                <CardContent className="p-8">
+                  <div className="flex flex-col items-center gap-6">
+                    <div className="w-16 h-16 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+                    <div className="text-center">
+                      <h3 className="text-lg font-semibold text-foreground mb-2">Processing Your PDF</h3>
+                      <p className="text-sm text-muted-foreground">{processStatus}</p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
           {/* File Upload Section */}
-          <Card>
+          {!isProcessing && (
+            <Card>
             <CardContent className="p-6">
               <div className="flex items-center gap-3 mb-6">
                 <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
@@ -248,7 +305,7 @@ export default function PdfConverter() {
               </div>
 
               {/* Selected File Display */}
-              {selectedFile && (
+              {selectedFile && !convertedFiles.length && (
                 <div className="mt-4 p-4 bg-muted rounded-lg border border-border">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -273,112 +330,58 @@ export default function PdfConverter() {
               )}
             </CardContent>
           </Card>
+          )}
 
-          {/* Upload Section */}
-          {selectedFile && !uploadedFileUrl && (
+          {/* Settings Section - only show before conversion starts */}
+          {selectedFile && !convertedFiles.length && !isProcessing && (
             <Card>
               <CardContent className="p-6">
                 <div className="flex items-center gap-3 mb-6">
                   <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
                     <span className="text-primary font-semibold text-sm">2</span>
                   </div>
-                  <h2 className="text-xl font-semibold text-foreground">Upload File</h2>
+                  <h2 className="text-xl font-semibold text-foreground">Conversion Settings</h2>
                 </div>
 
-                <div className="space-y-4">
-                  <Button
-                    onClick={() => uploadMutation.mutate(selectedFile)}
-                    disabled={uploadMutation.isPending}
-                    data-testid="button-upload"
-                  >
-                    <Upload className="mr-2 h-4 w-4" />
-                    {uploadMutation.isPending ? 'Uploading...' : 'Upload to Cloud'}
-                  </Button>
-
-                  {uploadMutation.isPending && (
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between text-sm">
-                        <span className="text-muted-foreground">Uploading...</span>
-                      </div>
-                      <Progress value={undefined} className="w-full" />
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Conversion Section */}
-          {uploadedFileUrl && !convertedFiles.length && (
-            <Card>
-              <CardContent className="p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center">
-                    <span className="text-primary font-semibold text-sm">3</span>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                  <div>
+                    <Label htmlFor="format-select">Output Format</Label>
+                    <Select value={format} onValueChange={setFormat}>
+                      <SelectTrigger data-testid="select-format">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="jpg">JPG</SelectItem>
+                        <SelectItem value="png">PNG</SelectItem>
+                        <SelectItem value="webp">WebP</SelectItem>
+                        <SelectItem value="tiff">TIFF</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <h2 className="text-xl font-semibold text-foreground">Convert to Images</h2>
+                  <div>
+                    <Label htmlFor="pages-input">Pages (Optional)</Label>
+                    <Input
+                      id="pages-input"
+                      value={pages}
+                      onChange={(e) => setPages(e.target.value)}
+                      placeholder="e.g., 0-2,4,6- (0-based indexing)"
+                      data-testid="input-pages"
+                    />
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="format-select">Output Format</Label>
-                      <Select value={format} onValueChange={setFormat}>
-                        <SelectTrigger data-testid="select-format">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="jpg">JPG</SelectItem>
-                          <SelectItem value="png">PNG</SelectItem>
-                          <SelectItem value="webp">WebP</SelectItem>
-                          <SelectItem value="tiff">TIFF</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div>
-                      <Label htmlFor="pages-input">Pages (Optional)</Label>
-                      <Input
-                        id="pages-input"
-                        value={pages}
-                        onChange={(e) => setPages(e.target.value)}
-                        placeholder="e.g., 0-2,4,6- (0-based indexing)"
-                        data-testid="input-pages"
-                      />
-                    </div>
-                  </div>
-
+                <div className="flex gap-3">
                   <Button
-                    onClick={() => convertMutation.mutate()}
-                    disabled={convertMutation.isPending}
-                    data-testid="button-convert"
+                    onClick={startConversion}
+                    className="flex-1"
+                    data-testid="button-start-conversion"
                   >
                     <Wand2 className="mr-2 h-4 w-4" />
-                    {convertMutation.isPending ? 'Converting...' : 'Convert to Images'}
+                    Start Conversion
                   </Button>
-
-                  {convertMutation.isPending && (
-                    <div className="space-y-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-                        <span className="text-muted-foreground">Converting PDF to images...</span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Upload Success */}
-          {uploadedFileUrl && (
-            <Card className="border-green-200 bg-green-50">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-3">
-                  <CheckCircle className="text-green-600" />
-                  <div>
-                    <p className="text-green-800 font-medium">File uploaded successfully!</p>
-                    <p className="text-green-700 text-sm">Ready for conversion</p>
-                  </div>
+                  <Button variant="outline" onClick={resetForm}>
+                    Cancel
+                  </Button>
                 </div>
               </CardContent>
             </Card>
@@ -433,7 +436,7 @@ export default function PdfConverter() {
                   </div>
 
                   <div className="flex gap-3 pt-4 border-t border-border">
-                    <Button className="flex-1" data-testid="button-download-all">
+                    <Button className="flex-1" onClick={handleDownloadAll} data-testid="button-download-all">
                       <Download className="mr-2 h-4 w-4" />
                       Download All Images
                     </Button>
