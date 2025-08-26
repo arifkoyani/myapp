@@ -35,7 +35,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         body: formData
       });
 
-      const uploadResult = await uploadResponse.json();
+      const uploadResult = await uploadResponse.json() as { error?: boolean; message?: string; url?: string; };
 
       if (uploadResult.error) {
         return res.status(400).json({ error: uploadResult.message });
@@ -84,7 +84,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         })
       });
 
-      const convertResult = await convertResponse.json();
+      const convertResult = await convertResponse.json() as { error?: boolean; message?: string; urls?: string[]; };
 
       if (convertResult.error) {
         await storage.updateConversion(conversion.id, { status: 'failed' });
@@ -133,12 +133,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: 'File not found' });
       }
 
-      const buffer = await response.buffer();
+      const buffer = await response.arrayBuffer();
       const filename = path.basename(imageUrl);
       
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
       res.setHeader('Content-Type', response.headers.get('content-type') || 'application/octet-stream');
-      res.send(buffer);
+      res.send(Buffer.from(buffer));
 
     } catch (error) {
       console.error('Download error:', error);

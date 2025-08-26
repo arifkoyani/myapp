@@ -47,6 +47,7 @@ export class MemStorage implements IStorage {
       status: "pending",
       convertedUrls: null,
       createdAt: new Date(),
+      pages: insertConversion.pages || null,
     };
     this.conversions.set(id, conversion);
     return conversion;
