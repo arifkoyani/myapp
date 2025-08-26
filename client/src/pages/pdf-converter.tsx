@@ -169,37 +169,57 @@ export default function PdfConverter() {
 
   const handleDownload = async (url: string, filename: string) => {
     try {
-      const response = await fetch(`/api/download/${encodeURIComponent(url)}`);
-      if (!response.ok) throw new Error('Download failed');
-      
-      const blob = await response.blob();
-      const downloadUrl = window.URL.createObjectURL(blob);
+      // Try direct download first
       const link = document.createElement('a');
-      link.href = downloadUrl;
+      link.href = url;
       link.download = filename;
+      link.target = '_blank';
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      window.URL.revokeObjectURL(downloadUrl);
-    } catch (error) {
+      
       toast({
-        title: "Download failed",
-        description: "Unable to download the file",
-        variant: "destructive",
+        title: "Download started!",
+        description: `Downloading ${filename}`,
       });
+    } catch (error) {
+      // If direct download fails, try proxy method
+      try {
+        const response = await fetch(`/api/download/${encodeURIComponent(url)}`);
+        if (!response.ok) throw new Error('Download failed');
+        
+        const blob = await response.blob();
+        const downloadUrl = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        window.URL.revokeObjectURL(downloadUrl);
+      } catch (proxyError) {
+        toast({
+          title: "Download failed",
+          description: "Unable to download the file",
+          variant: "destructive",
+        });
+      }
     }
   };
 
   const handleDownloadAll = async () => {
     try {
-      for (const file of convertedFiles) {
+      for (let i = 0; i < convertedFiles.length; i++) {
+        const file = convertedFiles[i];
         await handleDownload(file.url, file.name);
         // Small delay between downloads to avoid overwhelming the browser
-        await new Promise(resolve => setTimeout(resolve, 500));
+        if (i < convertedFiles.length - 1) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+        }
       }
       toast({
-        title: "All files downloaded!",
-        description: `Successfully downloaded ${convertedFiles.length} images`,
+        title: "All downloads started!",
+        description: `Downloading ${convertedFiles.length} images`,
       });
     } catch (error) {
       toast({
