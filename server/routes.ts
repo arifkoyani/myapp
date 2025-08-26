@@ -79,7 +79,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
         body: JSON.stringify({
           url: url,
-          pages: pages,
+          inline: true,
+          pages: pages || "0-",
           async: false
         })
       });

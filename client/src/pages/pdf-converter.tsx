@@ -341,7 +341,7 @@ export default function PdfConverter() {
                         id="pages-input"
                         value={pages}
                         onChange={(e) => setPages(e.target.value)}
-                        placeholder="e.g., 1-3,5,7-"
+                        placeholder="e.g., 0-2,4,6- (0-based indexing)"
                         data-testid="input-pages"
                       />
                     </div>
