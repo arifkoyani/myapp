@@ -56,7 +56,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Convert PDF to images
   app.post('/api/convert-pdf', async (req, res) => {
     try {
-      const { url, format = 'jpg', pages = '', originalFileName } = req.body;
+      const { url, format = 'png', pages = '', originalFileName } = req.body;
 
       if (!url) {
         return res.status(400).json({ error: 'File URL is required' });

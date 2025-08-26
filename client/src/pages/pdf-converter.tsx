@@ -26,7 +26,7 @@ export default function PdfConverter() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadedFileUrl, setUploadedFileUrl] = useState<string>("");
   const [convertedFiles, setConvertedFiles] = useState<Array<{ name: string; url: string; size: number }>>([]);
-  const [format, setFormat] = useState<string>("jpg");
+  const [format, setFormat] = useState<string>("png");
   const [pages, setPages] = useState<string>("");
   const [isDragging, setIsDragging] = useState(false);
   
